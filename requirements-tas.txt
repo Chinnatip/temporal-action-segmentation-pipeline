@@ -1,0 +1,8 @@
+transformers>=5.12,<6
+accelerate
+huggingface_hub
+numpy
+pandas
+av
+jupyterlab
+qwen-vl-utils>=0.0.14

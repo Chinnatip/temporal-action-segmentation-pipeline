@@ -1,0 +1,6 @@
+asset_id,event_type,event_category,event_subtype,team,home_team,away_team,competition,game_date,season,starttimecode,endtimecode,frame_rate,duration_seconds,json_file,mp4_file
+0293e19b-7281-4f97-b2e9-57b3cee260b2,Goal,goal,Kick,Away,Hellas Verona,FC Internazionale,Serie A,2024-11-23,2024-25,14:31:19:10,14:32:28:14,15,69.16,0293e19b-7281-4f97-b2e9-57b3cee260b2.json,0293e19b-7281-4f97-b2e9-57b3cee260b2.mp4
+05428760-6803-4fb4-94dc-dc5d47cf2e36,Goal,goal,Header,Home,Udinese,Torino,Serie A,2024-12-29,2024-25,12:39:58:09,12:41:00:09,15,62.0,05428760-6803-4fb4-94dc-dc5d47cf2e36.json,05428760-6803-4fb4-94dc-dc5d47cf2e36.mp4
+10bb736c-2b80-45cc-af1b-8bed965de0e0,Goal,goal,Lucky Situation,Away,Hellas Verona,Atalanta,Serie A,2025-02-08,2024-25,14:20:13:08,14:21:13:22,15,60.56,10bb736c-2b80-45cc-af1b-8bed965de0e0.json,10bb736c-2b80-45cc-af1b-8bed965de0e0.mp4
+18be34c4-56af-473f-98ff-9d16086d5606,Goal,goal,Kick,Home,Udinese,FC Internazionale,Serie A,2024-09-28,2024-25,14:42:57:19,14:43:59:23,15,62.16,18be34c4-56af-473f-98ff-9d16086d5606.json,18be34c4-56af-473f-98ff-9d16086d5606.mp4
+1e3b0edd-e938-46eb-9369-2d5f61a7e18c,Goal,goal,Kick,Away,Hellas Verona,Monza,Serie A,2024-10-21,2024-25,20:17:05:07,20:18:17:09,15,72.08,1e3b0edd-e938-46eb-9369-2d5f61a7e18c.json,1e3b0edd-e938-46eb-9369-2d5f61a7e18c.mp4

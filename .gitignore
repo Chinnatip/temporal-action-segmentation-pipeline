@@ -1,0 +1,15 @@
+# Video assets, model outputs, and local credentials
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.download
+concat.txt
+video_segmentation_output/
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example

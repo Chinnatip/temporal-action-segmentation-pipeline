@@ -53,6 +53,12 @@ def spans(value, label, duration):
         raise ValueError("Expected a JSON array")
     rows = []
     for item in value:
+        if label is None and isinstance(item, dict):
+            for start, end in (("start_seconds", "end_seconds"),
+                               ("start_time", "end_time"), ("start", "end")):
+                if start in item and end in item and "label" in item:
+                    item = [item[start], item[end], item["label"]]
+                    break
         size = 2 if label is not None else 3
         if not isinstance(item, list) or len(item) != size:
             raise ValueError(f"Malformed span: {item}")
@@ -78,20 +84,30 @@ def timeline(segments, labels, duration, fps):
     return output
 
 
-def infer(dataset, name, output, video_fps=1):
+def checked_spans(raw, label, duration, labels):
+    parsed = spans(response_json(raw), label, duration)
+    if any(item[2] not in labels for item in parsed):
+        raise ValueError("Unknown action label")
+    return parsed
+
+
+def infer(dataset, name, output, video_fps=1, *, revision=None, resume=False,
+          max_pixels=None, record_parse_failures=False):
     import torch
     from transformers import AutoModelForMultimodalLM, AutoProcessor
+    from transformers.video_utils import load_video
 
     if not torch.cuda.is_available():
         raise RuntimeError("Run VLM inference on the CUDA workstation")
     model_id = MODELS[name]
-    processor = AutoProcessor.from_pretrained(model_id)
+    processor = AutoProcessor.from_pretrained(model_id, revision=revision)
     model = AutoModelForMultimodalLM.from_pretrained(
-        model_id, dtype=torch.bfloat16, device_map={"": 0}, attn_implementation="sdpa"
+        model_id, revision=revision, dtype=torch.bfloat16, device_map={"": 0}, attn_implementation="sdpa"
     ).eval()
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     result = {}
+    failures = []
     labels = dataset["labels"]
     for row in dataset["videos"]:
         duration = row["duration"]
@@ -103,39 +119,61 @@ def infer(dataset, name, output, video_fps=1):
             jobs = [(label, f'Given the query: "{label.replace("_", " ")}", return ALL time spans (in seconds) '
                             'where the query is relevant. Output a JSON array of [start,end] pairs. '
                             'Return [] if the action is absent.') for label in labels[1:]]
+        frames = None
         result[row["id"]] = []
         for number, (label, prompt) in enumerate(jobs):
+            raw_path = output / f"{row['id']}_{number}.txt"
+            if resume and raw_path.is_file():
+                try:
+                    parsed = checked_spans(raw_path.read_text(encoding="utf-8"), label, duration, labels)
+                    result[row["id"]].extend(parsed)
+                    continue
+                except (TypeError, ValueError):
+                    pass
+            if frames is None:
+                frames, metadata = load_video(row["video"], fps=video_fps, backend="pyav")
+                video_kwargs = {"do_sample_frames": False}
+                if name == "timelens" or max_pixels is not None:
+                    from qwen_vl_utils.vision_process import smart_resize
+                    from torchvision.transforms import InterpolationMode
+                    from torchvision.transforms.functional import resize
+
+                    height, width = frames.shape[1:3]
+                    size = smart_resize(height, width, factor=32, min_pixels=32 * 32,
+                                        max_pixels=max_pixels or 480 * 480)
+                    frames = resize(torch.from_numpy(frames).permute(0, 3, 1, 2), size,
+                                    interpolation=InterpolationMode.BICUBIC, antialias=True).float()
+                    video_kwargs["do_resize"] = False
             messages = [{"role": "user", "content": [
                 {"type": "video", "video": row["video"]},
                 {"type": "text", "text": f"{prompt} Video duration: {duration:.3f} seconds."},
             ]}]
-            if name == "timelens":
-                from qwen_vl_utils import process_vision_info
-
-                messages[0]["content"][0].update(video=Path(row["video"]).as_uri(),
-                    fps=video_fps, min_pixels=32 * 32, max_pixels=480 * 480)
-                text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-                images, videos, kwargs = process_vision_info(
-                    messages, image_patch_size=16, return_video_kwargs=True, return_video_metadata=True
-                )
-                frames, metadata = zip(*videos)
-                inputs = processor(text=text, images=images, videos=list(frames),
-                    video_metadata=list(metadata), do_resize=False, return_tensors="pt", **kwargs)
-            else:
-                inputs = processor.apply_chat_template(messages, tokenize=True,
-                    add_generation_prompt=True, return_dict=True, return_tensors="pt",
-                    fps=video_fps, enable_thinking=False)
+            template_kwargs = {"enable_thinking": False} if name == "qwen" else {}
+            text = processor.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True, **template_kwargs
+            )
+            inputs = processor(
+                text=text, videos=[frames], video_metadata=[metadata],
+                return_tensors="pt", **video_kwargs,
+            )
             inputs = inputs.to(model.device)
             if "pixel_values_videos" not in inputs:
                 raise RuntimeError(f"{model_id} processor did not produce video inputs")
             with torch.inference_mode():
                 tokens = model.generate(**inputs, max_new_tokens=700, do_sample=False)
             raw = processor.decode(tokens[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
-            (output / f"{row['id']}_{number}.txt").write_text(raw, encoding="utf-8")
-            parsed = spans(response_json(raw), label, duration)
-            if any(item[2] not in labels for item in parsed):
-                raise ValueError(f"Unknown label in {row['id']} response {number}")
-            result[row["id"]].extend(parsed)
+            temporary = raw_path.with_suffix(".tmp")
+            temporary.write_text(raw, encoding="utf-8")
+            temporary.replace(raw_path)
+            try:
+                result[row["id"]].extend(checked_spans(raw, label, duration, labels))
+            except (TypeError, ValueError) as exc:
+                if not record_parse_failures:
+                    raise
+                failures.append({"clip": row["id"], "split": row["split"],
+                                 "query": number, "label": label, "error": str(exc)})
+    if record_parse_failures:
+        save(output / "parse_failures.json", failures)
     save(output / "predictions.json", result)
     return result
 

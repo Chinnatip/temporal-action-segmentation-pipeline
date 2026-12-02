@@ -9,3 +9,5 @@ MultiSports permits simultaneous player actions. To keep the existing single-lab
 Frame accuracy includes background. Edit and segmental F1 exclude it. GT-best mTIoU averages the best same-class overlap for each ground-truth action and gives misses zero. Segmental F1 helps distinguish missed actions from extra predictions.
 
 The Qwen refiner is a small ASRF-inspired temporal CNN trained on frozen Qwen label tracks. In the first MultiSports run it collapsed to all background on the held-out set. That produced 72.62% frame accuracy and 0 at F1@50. We retain this result to make the majority-class effect visible. The current handoff compares Qwen and TimeLens2 inference directly and skips TimeLens2 refiner training.
+
+TimeLens2's completed inference run also exposed a class-presence problem. It returned spans for 128 of 130 held-out queries whose queried class was absent from the annotations. Its better temporal overlap on some true actions coexisted with substantial overprediction on background. For that reason, read GT-best mTIoU alongside segmental F1 and the raw query outputs.

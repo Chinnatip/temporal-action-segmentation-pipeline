@@ -12,3 +12,5 @@
    ```
 
    Open `iou-by-clip.png` for the baseline comparison and `timeline-test-*.png` for per-clip labels. Hatching indicates disagreement with the annotated timeline. `metrics.json` holds aggregate scores, `per_clip.csv` holds clip-level scores, and `*_confusion.csv` gives ground-truth rows and predicted columns.
+
+For the completed pilot, expect 60 raw Qwen replies and 900 raw TimeLens2 replies. The last report writes three scored methods (Qwen, Qwen + refiner, and TimeLens2), one confusion CSV per method, and per-clip rows for all 11 held-out windows.
